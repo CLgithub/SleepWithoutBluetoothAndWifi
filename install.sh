@@ -1,4 +1,5 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 which "brew" > /dev/null
 if [ $? -eq 0 ]
 then
@@ -30,31 +31,15 @@ else
    	exit
 fi
 echo  -e "\033[36m [Info] \033[0m我们需要root权限来修改一些配置文件，请授权..."
-# blueutil 的实际路径（Intel: /usr/local/bin，Apple Silicon: /opt/homebrew/bin）
-BLUEUTIL="$(brew --prefix)/bin/blueutil"
 #后续操作
 cd ~
-echo  -e "\033[36m [Info] \033[0m删除空间自带的配置文件..."
-sudo rm -rf .sleep
-sudo rm -rf .wakeup
-echo  -e "\033[36m [Info] \033[0m写入新的配置文件..."
-
-touch .sleep
-touch .wakeup
-sudo chmod 777 .sleep
-sudo chmod 777 .wakeup
-cat>.sleep<<EOF
-$BLUEUTIL -p 0
-networksetup -setairportpower en0 off
-EOF
-cat>.wakeup<<EOF
-$BLUEUTIL -p 1
-until networksetup -getairportpower en0 | grep On > /dev/null
-do
-	networksetup -setairportpower en0 on
-	sleep 1
+echo  -e "\033[36m [Info] \033[0m写入新的配置文件（已有的会备份为 .bak.时间）..."
+for f in sleep wakeup; do
+	[ -f ".$f" ] && cp ".$f" ".$f.bak.$(date +%Y%m%d%H%M%S)"
+	sudo rm -f ".$f"
+	cp "$SCRIPT_DIR/scripts/$f.sh" ".$f"
+	chmod 755 ".$f"
 done
-EOF
 sudo pmset schedule cancelall
 #启动服务
 if ps -ef|grep "sleepwatcher"|egrep -v grep >/dev/null

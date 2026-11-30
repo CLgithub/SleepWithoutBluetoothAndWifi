@@ -1,4 +1,5 @@
 #!/bin/bash
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 echo  -e "\033[36m [Info] \033[0m蓝牙控制服务安装中..."
 echo  -e "\033[36m [Info] \033[0m我们需要root权限来修改一些配置文件，请授权..."
@@ -20,25 +21,13 @@ sudo cp ./sleepwatcher/2.2.1/de.bernhard-baehr.sleepwatcher-20compatibility-loca
 echo -e "\033[32m [OK] \033[0m睡眠监听服务安装完成..."
 #后续操作
 cd ~
-sudo rm -rf .sleep
-sudo rm -rf .wakeup
-touch .sleep
-touch .wakeup
-sudo chmod 777 .sleep
-sudo chmod 777 .wakeup
-
-cat>.sleep<<EOF
-/usr/local/bin/blueutil -p 0
-networksetup -setairportpower en0 off
-EOF
-cat>.wakeup<<EOF
-/usr/local/bin/blueutil -p 1
-until networksetup -getairportpower en0 | grep On > /dev/null
-do
-	networksetup -setairportpower en0 on
-	sleep 1
+echo  -e "\033[36m [Info] \033[0m写入新的配置文件（已有的会备份为 .bak.时间）..."
+for f in sleep wakeup; do
+	[ -f ".$f" ] && cp ".$f" ".$f.bak.$(date +%Y%m%d%H%M%S)"
+	sudo rm -f ".$f"
+	cp "$SCRIPT_DIR/scripts/$f.sh" ".$f"
+	chmod 755 ".$f"
 done
-EOF
 #启动服务
 sudo launchctl load /Library/LaunchAgents/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist
 

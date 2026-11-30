@@ -28,4 +28,5 @@ echo -e "\033[32m [OK] \033[0m正在清理残余文件中..."
 cd ~
 sudo rm -rf .sleep
 sudo rm -rf .wakeup
+rm -f .sleepwatcher-state .sleepwatcher-state.restoring
 echo -e "\033[32m [OK] \033[0m清理完毕..."
