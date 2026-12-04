@@ -2,7 +2,7 @@
 # 休眠时执行（安装为 ~/.sleep）：仅在使用电池时关闭蓝牙和 Wi-Fi，并记录日志
 LOG="$HOME/Library/Logs/sleepwatcher.log"
 STATE="$HOME/.sleepwatcher-state"   # 记录关掉了哪些；存在 = 还没恢复
-TAG=sleep
+TAG=${TAG:-sleep}   # 由 ~/.unplug 调用时为 unplug
 
 # blueutil 路径（Apple Silicon: /opt/homebrew，Intel: /usr/local）
 for p in /opt/homebrew/bin/blueutil /usr/local/bin/blueutil; do [ -x "$p" ] && BLUEUTIL=$p && break; done
@@ -18,7 +18,8 @@ wifi()  { case "$(networksetup -getairportpower "$WIFI_DEV" | awk '{print $NF}')
 power() { pmset -g batt | head -1 | sed -E "s/.*'(.*)'.*/\1/"; }
 
 PWR=$(power); BT=$(bt); WIFI=$(wifi)
-log "===== 进入休眠  电源=$PWR  蓝牙=$BT  Wi-Fi=$WIFI"
+[ "$TAG" = unplug ] && EVENT="断开电源(屏幕未亮)" || EVENT="进入休眠"
+log "===== $EVENT  电源=$PWR  蓝牙=$BT  Wi-Fi=$WIFI"
 
 # 后台醒来（DarkWake）后再次入睡：之前关掉的还没恢复，保持原样，不覆盖记录
 if [ -f "$STATE" ]; then

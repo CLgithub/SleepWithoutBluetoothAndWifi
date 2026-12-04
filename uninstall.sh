@@ -1,6 +1,8 @@
 #!/bin/bash
 
 echo -e "\033[32m [OK] \033[0m正在停止服务中..."
+launchctl bootout gui/$(id -u)/local.sleepwatcher-power 2>/dev/null
+rm -f "$HOME/Library/LaunchAgents/local.sleepwatcher-power.plist"
 which "brew" > /dev/null
 if [ $? -eq 0 ]
 then
@@ -28,5 +30,5 @@ echo -e "\033[32m [OK] \033[0m正在清理残余文件中..."
 cd ~
 sudo rm -rf .sleep
 sudo rm -rf .wakeup
-rm -f .sleepwatcher-state .sleepwatcher-state.restoring
+rm -f .unplug .plug .sleepwatcher-state .sleepwatcher-state.restoring
 echo -e "\033[32m [OK] \033[0m清理完毕..."

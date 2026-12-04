@@ -13,6 +13,7 @@
 >
 > - **只在使用电池时关闭**：接着外接电源休眠时，Wi-Fi 和蓝牙保持开启（方便局域网远程唤醒）
 > - **后台醒来不恢复**：用电池休眠时，系统的后台醒来（DarkWake，例如放在背包里）不会打开 Wi-Fi 和蓝牙；只有亮屏或插上电源时才恢复
+> - **后台醒来或休眠中断电也会关闭**：额外监听拔插电源，弥补 sleepwatcher 在后台醒来后再入睡时不调用脚本的问题
 > - **只恢复自己关掉的**：休眠前手动关掉的 Wi-Fi / 蓝牙，唤醒后不会被强行打开
 > - **日志**：每次休眠 / 唤醒都记录到 `~/Library/Logs/sleepwatcher.log`
 > - **兼容 Apple Silicon**：自动查找 blueutil 路径（`/opt/homebrew` 或 `/usr/local`），自动识别 Wi-Fi 设备名
@@ -73,9 +74,24 @@ chmod +x ./install.sh
 | 用电池休眠 | 关闭开着的 Wi-Fi / 蓝牙，并记录到 `~/.sleepwatcher-state` |
 | 用电池时系统后台醒来（DarkWake） | 不恢复，保持关闭 |
 | 亮屏唤醒，或醒来时接着外接电源 | 恢复休眠时关掉的 Wi-Fi / 蓝牙 |
-| 接着电源休眠后中途拔掉电源 | 拔电源会触发一次后台醒来，随后用电池再次入睡时关闭 |
+| 屏幕没亮时（后台醒来或休眠中）拔掉电源 / 断电 | 立即关闭（`[unplug]`） |
+| 屏幕没亮时插上电源 | 立即恢复（`[plug]`），在家即可远程唤醒 |
+| 正在使用（屏幕亮着）时拔插电源 | 不处理 |
 
 判断「亮屏」使用 `pmset -g systemstate`：完全唤醒时系统能力包含 `Graphics`，后台醒来时没有。
+
+### 为什么有两个 sleepwatcher
+
+sleepwatcher 只在「完全唤醒 ↔ 休眠」切换时调用 `~/.sleep` / `~/.wakeup`，**「后台醒来 → 再次入睡」不会调用**。如果 Mac 在后台醒来期间（或休眠中被叫醒时）断电，切到电池后 Wi-Fi / 蓝牙不会被关闭，Mac 可能被 Wi-Fi 收到的网络包反复叫醒（实测每小时约 220 次），几乎一直醒着耗电。
+
+因此安装脚本额外注册了一个 LaunchAgent（`~/Library/LaunchAgents/local.sleepwatcher-power.plist`），运行第二个 sleepwatcher 监听拔插电源：
+
+| 文件 | 触发时机 | 作用 |
+|---|---|---|
+| `~/.sleep` | 进入休眠 | 用电池时关闭 |
+| `~/.wakeup` | 唤醒 | 亮屏或接着电源时恢复 |
+| `~/.unplug` | 拔掉电源 / 断电 | 屏幕没亮时立即关闭 |
+| `~/.plug` | 接上电源 | 恢复之前关掉的 |
 
 ## 日志
 
@@ -121,6 +137,20 @@ Host mac
     User <Mac 用户名>
     ProxyCommand ssh <家里的 Linux 机器> '~/wakemac.sh >&2 && nc %h %p'
 ```
+
+## 休眠相关排查
+
+**接着电源时，后台醒来一挂就是一小时？** 用 `pmset -g assertions` 查看是谁在阻止休眠。如果是：
+
+```
+dasd  BackgroundTask "DASActivity:...com.apple.Safari.SafeBrowsing.BrowsingDatabases.Update"
+```
+
+说明 Safari 的「安全浏览」数据库更新连不上服务器（`proxy.safebrowsing.apple`），每次都要等约 1 小时超时。解决：让代理 / VPN 放行 `*.safebrowsing.apple`，或在 Safari → 设置 → 安全 中取消「访问欺诈网站时发出警告」，然后**重启 Mac**（负责更新的后台服务受 SIP 保护，无法单独重启）。
+
+**屏幕共享连着时不会休眠**：接着电源时，屏幕共享会话会阻止一切休眠（包括手动点「睡眠」），需在控制端完全退出「屏幕共享」（⌘Q）后才会开始计时。
+
+**查看系统层面的休眠 / 唤醒原因**：`pmset -g log | grep -E " (Sleep|Wake|DarkWake) "`
 
 ## 卸载
 

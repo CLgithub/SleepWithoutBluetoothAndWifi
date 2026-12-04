@@ -3,7 +3,7 @@
 # 用电池且后台醒来（DarkWake，如在背包里）时不恢复；之后若亮屏或插上电源，再恢复
 LOG="$HOME/Library/Logs/sleepwatcher.log"
 STATE="$HOME/.sleepwatcher-state"
-TAG=wake
+TAG=${TAG:-wake}    # 由 ~/.plug 调用时为 plug
 
 for p in /opt/homebrew/bin/blueutil /usr/local/bin/blueutil; do [ -x "$p" ] && BLUEUTIL=$p && break; done
 WIFI_DEV=$(networksetup -listallhardwareports | awk '/Hardware Port: (Wi-Fi|AirPort)/{getline; print $2; exit}')
@@ -40,7 +40,8 @@ restore() {
 }
 
 if fullwake; then MODE=亮屏; else MODE=后台; fi
-log "===== 唤醒($MODE)  电源=$(power)  蓝牙=$(bt)  Wi-Fi=$(wifi)"
+[ "$TAG" = plug ] && EVENT="接上电源($MODE)" || EVENT="唤醒($MODE)"
+log "===== $EVENT  电源=$(power)  蓝牙=$(bt)  Wi-Fi=$(wifi)"
 
 if [ ! -f "$STATE" ]; then
 	log "休眠时没有关闭任何东西，无需恢复"
