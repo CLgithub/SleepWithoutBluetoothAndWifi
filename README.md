@@ -80,11 +80,11 @@ chmod +x ./install.sh
 
 判断「亮屏」使用 `pmset -g systemstate`：完全唤醒时系统能力包含 `Graphics`，后台醒来时没有。
 
-### 为什么有两个 sleepwatcher
+### 为什么还要监听拔插电源
 
 sleepwatcher 只在「完全唤醒 ↔ 休眠」切换时调用 `~/.sleep` / `~/.wakeup`，**「后台醒来 → 再次入睡」不会调用**。如果 Mac 在后台醒来期间（或休眠中被叫醒时）断电，切到电池后 Wi-Fi / 蓝牙不会被关闭，Mac 可能被 Wi-Fi 收到的网络包反复叫醒（实测每小时约 220 次），几乎一直醒着耗电。
 
-因此安装脚本额外注册了一个 LaunchAgent（`~/Library/LaunchAgents/local.sleepwatcher-power.plist`），运行第二个 sleepwatcher 监听拔插电源：
+因此安装脚本注册的 sleepwatcher（LaunchAgent `~/Library/LaunchAgents/local.sleepwatcher.plist`，不再使用 `brew services`）同时监听四种事件：
 
 | 文件 | 触发时机 | 作用 |
 |---|---|---|

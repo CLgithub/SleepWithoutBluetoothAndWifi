@@ -17,7 +17,6 @@ sudo cp ./sleepwatcher/2.2.1/sbin/sleepwatcher /usr/local/sbin
 sudo xattr -rc /usr/local/sbin/sleepwatcher
 sudo chmod 777 /usr/local/sbin/sleepwatcher
 sudo cp ./sleepwatcher/2.2.1/share/man/man8/sleepwatcher.8 /usr/local/share/man/man8
-sudo cp ./sleepwatcher/2.2.1/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist /Library/LaunchAgents/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist 
 echo -e "\033[32m [OK] \033[0m睡眠监听服务安装完成..."
 #后续操作
 cd ~
@@ -29,9 +28,14 @@ for f in sleep wakeup unplug plug; do
 	chmod 755 ".$f"
 done
 SLEEPWATCHER=/usr/local/sbin/sleepwatcher
-# 第二个 sleepwatcher 实例：监听拔插电源（sleepwatcher 不会在「后台醒来 → 再次入睡」时调用 ~/.sleep，
-# 后台醒来或休眠中断电时要靠它关闭 Wi-Fi / 蓝牙）
-PLIST="$HOME/Library/LaunchAgents/local.sleepwatcher-power.plist"
+# 只运行一个 sleepwatcher，同时监听：进入休眠(-s)、唤醒(-w)、拔掉电源(-U)、接上电源(-P)
+# （拔插电源的监听用于弥补「后台醒来 → 再次入睡」时 sleepwatcher 不调用 ~/.sleep 的问题）
+echo  -e "\033[36m [Info] \033[0m注册睡眠监听服务..."
+sudo launchctl unload /Library/LaunchAgents/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist 2>/dev/null   # 旧版本的实例
+sudo rm -f /Library/LaunchAgents/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist
+launchctl bootout gui/$(id -u)/local.sleepwatcher-power 2>/dev/null   # 旧版本的第二个实例
+rm -f "$HOME/Library/LaunchAgents/local.sleepwatcher-power.plist"
+PLIST="$HOME/Library/LaunchAgents/local.sleepwatcher.plist"
 mkdir -p "$HOME/Library/LaunchAgents"
 cat > "$PLIST" <<PLISTEOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -39,11 +43,15 @@ cat > "$PLIST" <<PLISTEOF
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>local.sleepwatcher-power</string>
+	<string>local.sleepwatcher</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>$SLEEPWATCHER</string>
 		<string>-V</string>
+		<string>-s</string>
+		<string>$HOME/.sleep</string>
+		<string>-w</string>
+		<string>$HOME/.wakeup</string>
 		<string>-U</string>
 		<string>$HOME/.unplug</string>
 		<string>-P</string>
@@ -56,9 +64,11 @@ cat > "$PLIST" <<PLISTEOF
 </dict>
 </plist>
 PLISTEOF
-launchctl bootout gui/$(id -u)/local.sleepwatcher-power 2>/dev/null
+launchctl bootout gui/$(id -u)/local.sleepwatcher 2>/dev/null
 launchctl bootstrap gui/$(id -u) "$PLIST"
-#启动服务
-sudo launchctl load /Library/LaunchAgents/de.bernhard-baehr.sleepwatcher-20compatibility-localuser.plist
-
-echo -e "\033[32m [OK] \033[0m服务已启动，请尝试睡眠..."
+if [ $? -eq 0 ]
+then
+	echo -e "\033[32m [OK] \033[0m服务已启动，请尝试睡眠..."
+else
+	echo -e "\033[31m [Err] \033[0m服务启动失败...."
+fi

@@ -1,8 +1,9 @@
 #!/bin/bash
 
 echo -e "\033[32m [OK] \033[0m正在停止服务中..."
-launchctl bootout gui/$(id -u)/local.sleepwatcher-power 2>/dev/null
-rm -f "$HOME/Library/LaunchAgents/local.sleepwatcher-power.plist"
+launchctl bootout gui/$(id -u)/local.sleepwatcher 2>/dev/null
+launchctl bootout gui/$(id -u)/local.sleepwatcher-power 2>/dev/null   # 旧版本的第二个实例
+rm -f "$HOME/Library/LaunchAgents/local.sleepwatcher.plist" "$HOME/Library/LaunchAgents/local.sleepwatcher-power.plist"
 which "brew" > /dev/null
 if [ $? -eq 0 ]
 then
